@@ -1,0 +1,3 @@
+Error in 30_wrong_operand_count.asm line 3 column 1: "boost": Too few or incorrectly formatted operands. Expected: boost $t0,$t1,$t2
+
+Processing terminated due to errors.

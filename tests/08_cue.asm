@@ -1,3 +1,4 @@
+# Normal: cue jumps over code.
 cue second
 patch $t0,0
 announce $t0

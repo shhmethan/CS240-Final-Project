@@ -1,0 +1,4 @@
+-2147483648
+Error in 25_sub_overflow.asm line 23: Runtime exception at 0x00400054: arithmetic overflow
+
+Processing terminated due to errors.

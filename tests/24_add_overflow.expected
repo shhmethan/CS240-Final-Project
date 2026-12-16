@@ -1,0 +1,4 @@
+1073741824
+Error in 24_add_overflow.asm line 20: Runtime exception at 0x00400048: arithmetic overflow
+
+Processing terminated due to errors.

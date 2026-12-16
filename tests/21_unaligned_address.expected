@@ -1,0 +1,3 @@
+Error in 21_unaligned_address.asm line 4: Runtime exception at 0x00400008: memory address must be word-aligned
+
+Processing terminated due to errors.

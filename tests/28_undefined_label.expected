@@ -1,0 +1,3 @@
+Error in 28_undefined_label.asm line 3 column 5: Symbol "nowhere" not found in symbol table.
+
+Processing terminated due to errors.

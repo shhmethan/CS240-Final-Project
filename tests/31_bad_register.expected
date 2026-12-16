@@ -1,0 +1,3 @@
+Error in 31_bad_register.asm line 2 column 7: "$t99": operand is of incorrect type
+
+Processing terminated due to errors.

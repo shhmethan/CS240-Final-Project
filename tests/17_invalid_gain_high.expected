@@ -1,0 +1,3 @@
+Error in 17_invalid_gain_high.asm line 3: Runtime exception at 0x00400004: gain must be between 0 and 100
+
+Processing terminated due to errors.

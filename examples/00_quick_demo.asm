@@ -1,4 +1,4 @@
-# SoundCheckASM proof-of-concept demonstration
+# Quick demo (from Module 2): configure seven channels, total the mix, mask it, and subtract a group
 
 patch $s0,0
 

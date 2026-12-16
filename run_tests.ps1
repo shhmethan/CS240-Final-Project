@@ -1,79 +1,160 @@
-$MarsRoot = "C:\MARS-LE-main"
-$MarsJar = "C:\MARS-LE-main\Mars.jar"
-$TestFolder = Join-Path $PSScriptRoot "tests"
+# Runs every SoundCheckASM test and example program and compares the
+# complete output with the matching .expected file.
+#
+#   .\run_tests.ps1
+#   .\run_tests.ps1 -MarsRoot D:\MARS-LE
+#
+# Run .\build.ps1 once first. Results are printed and also written to
+# test_results.md. The script exits with code 1 if any test fails.
+#
+# Before comparing, the full path in MARS error messages is shortened to
+# the file name, so the results do not depend on where the repo lives.
 
-$tests = @(
-    @{ File = "01_patch.asm"; Expected = "42"; Invalid = $false },
-    @{ File = "02_boost.asm"; Expected = "20"; Invalid = $false },
-    @{ File = "03_trim.asm"; Expected = "4"; Invalid = $false },
-    @{ File = "04_solo.asm"; Expected = "8"; Invalid = $false },
-    @{ File = "05_archive_recall.asm"; Expected = "123"; Invalid = $false },
-    @{ File = "06_sync_taken.asm"; Expected = "1"; Invalid = $false },
-    @{ File = "07_sync_not_taken.asm"; Expected = "1"; Invalid = $false },
-    @{ File = "08_cue.asm"; Expected = "7"; Invalid = $false },
-    @{ File = "09_gain_mute.asm"; Expected = "Channel 2 muted"; Invalid = $false },
-    @{ File = "10_invalid_gain.asm"; Expected = "gain must be between 0 and 100"; Invalid = $true },
-    @{ File = "11_invalid_mute.asm"; Expected = "mute value must be 0 or 1"; Invalid = $true },
-    @{ File = "12_invalid_memory.asm"; Expected = "memory address must be word-aligned"; Invalid = $true }
+param(
+    [string]$MarsRoot = "C:\MARS-LE-main",
+    [int]$TimeoutSeconds = 30
 )
 
-if (!(Test-Path $MarsJar)) {
-    Write-Host "Could not find $MarsJar."
-    Write-Host "Change the MarsJar path at the top of run_tests.ps1."
+$Repo = $PSScriptRoot
+$BuildDir = Join-Path $Repo "build"
+$RunnerClass = "mars.mips.instructions.customlangs.SoundCheckRunner"
+
+if (!(Test-Path (Join-Path $BuildDir "mars\mips\instructions\customlangs\SoundCheckRunner.class"))) {
+    Write-Host "Runner not built yet. Run .\build.ps1 first."
     exit 1
 }
 
-$passed = 0
-$failed = 0
+function Invoke-SoundCheck([string]$ProgramPath) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = "java"
+    $info.Arguments = "-cp `"$MarsRoot;$BuildDir`" $RunnerClass nc `"$ProgramPath`""
+    $info.WorkingDirectory = $MarsRoot
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($info)
+    $stdout = $process.StandardOutput.ReadToEndAsync()
+    $stderr = $process.StandardError.ReadToEndAsync()
+    if (!$process.WaitForExit($TimeoutSeconds * 1000)) {
+        $process.Kill()
+        return "TIMEOUT: program did not finish within $TimeoutSeconds seconds"
+    }
+    return $stdout.Result + $stderr.Result
+}
 
-foreach ($test in $tests) {
-    $path = Join-Path $TestFolder $test.File
+function Format-Output([string]$Text) {
+    $lines = $Text -split "`r?`n" | ForEach-Object {
+        ($_ -replace 'Error in .*[\\/]([^\\/]+\.asm) line', 'Error in $1 line').TrimEnd()
+    }
+    return (($lines -join "`n").TrimEnd())
+}
 
-    Push-Location $MarsRoot
-    try {
-        $output = & java Mars nc $path 2>&1 | Out-String
-    } finally {
-        Pop-Location
+function Get-TestInfo([string]$AsmPath) {
+    # The description is the opening comment, up to a blank "#" line or code.
+    $parts = @()
+    foreach ($line in (Get-Content $AsmPath)) {
+        if ($line -notmatch '^#\s*\S') { break }
+        $parts += ($line -replace '^#\s*', '')
+    }
+    $first = $parts -join ' '
+    if ($first -match '^(Normal|Edge case|Runtime error|Assembler error):\s*(.*)$') {
+        return @{ Category = $Matches[1]; Description = $Matches[2] }
+    }
+    return @{ Category = "Example"; Description = $first }
+}
+
+$cases = @()
+$cases += Get-ChildItem (Join-Path $Repo "examples") -Filter *.asm | Sort-Object Name
+$cases += Get-ChildItem (Join-Path $Repo "tests") -Filter *.asm | Sort-Object Name
+
+$results = @()
+foreach ($case in $cases) {
+    $expectedPath = [System.IO.Path]::ChangeExtension($case.FullName, ".expected")
+    $info = Get-TestInfo $case.FullName
+    $actual = Format-Output (Invoke-SoundCheck $case.FullName)
+    if (Test-Path $expectedPath) {
+        $expected = Format-Output ([System.IO.File]::ReadAllText($expectedPath))
+        $passed = ($actual -ceq $expected)
+    } else {
+        $expected = "(missing .expected file)"
+        $passed = $false
     }
 
-    $hasAssemblerError =
-        $output -match "not recognized operator" -or
-        $output -match "Error in .* line" -or
-        $output -match "Could not find"
-
-    $expectedFound =
-        $output -match [regex]::Escape($test.Expected)
-
-    if ($test.Invalid) {
-        $passedThisTest =
-            $expectedFound -and
-            !$output.Contains("not recognized operator")
-    } else {
-        $passedThisTest =
-            $expectedFound -and
-            !$hasAssemblerError -and
-            $output -match "Program closed normally."
+    $folder = Split-Path (Split-Path $case.FullName -Parent) -Leaf
+    $results += [pscustomobject]@{
+        Name        = "$folder/$($case.Name)"
+        Category    = $info.Category
+        Description = $info.Description
+        Passed      = $passed
+        Expected    = $expected
+        Actual      = $actual
     }
 
-    if ($passedThisTest) {
-        Write-Host ("PASS: " + $test.File)
-        $passed++
+    if ($passed) {
+        Write-Host ("PASS  " + $folder + "/" + $case.Name)
     } else {
-        Write-Host ("FAIL: " + $test.File)
-        Write-Host "Expected to find:"
-        Write-Host $test.Expected
-        Write-Host "Actual output:"
-        Write-Host $output
-        $failed++
+        Write-Host ("FAIL  " + $folder + "/" + $case.Name) -ForegroundColor Red
+        Write-Host "  Expected:"; $expected -split "`n" | ForEach-Object { Write-Host "    $_" }
+        Write-Host "  Actual:";   $actual   -split "`n" | ForEach-Object { Write-Host "    $_" }
     }
 }
 
+$passCount = @($results | Where-Object { $_.Passed }).Count
+$failCount = $results.Count - $passCount
 Write-Host ""
-Write-Host ("Passed: " + $passed)
-Write-Host ("Failed: " + $failed)
+Write-Host "Passed: $passCount / $($results.Count)"
+Write-Host "Failed: $failCount"
 
-if ($failed -gt 0) {
-    exit 1
+# ---------------------------------------------------------------------
+# Write test_results.md
+# ---------------------------------------------------------------------
+$javaVersion = (cmd /c "java -version 2>&1" | Select-Object -First 1)
+$fence = '```'
+$md = New-Object System.Text.StringBuilder
+[void]$md.AppendLine("# SoundCheckASM test results")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("Generated by ``run_tests.ps1`` on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Java: $javaVersion.")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("**Passed: $passCount / $($results.Count)**  (failed: $failCount)")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("Each program's complete output is compared exactly with its ``.expected`` file.")
+[void]$md.AppendLine("")
+[void]$md.AppendLine("| Program | Category | What it checks | Result |")
+[void]$md.AppendLine("| --- | --- | --- | --- |")
+foreach ($r in $results) {
+    $mark = if ($r.Passed) { "PASS" } else { "**FAIL**" }
+    [void]$md.AppendLine("| ``$($r.Name)`` | $($r.Category) | $($r.Description) | $mark |")
 }
 
+[void]$md.AppendLine("")
+[void]$md.AppendLine("## Example programs: expected vs. actual output")
+foreach ($r in ($results | Where-Object { $_.Category -eq "Example" })) {
+    [void]$md.AppendLine("")
+    [void]$md.AppendLine("### $($r.Name)")
+    [void]$md.AppendLine("")
+    [void]$md.AppendLine("$($r.Description). Result: $(if ($r.Passed) { 'PASS' } else { 'FAIL' })")
+    [void]$md.AppendLine("")
+    [void]$md.AppendLine("Expected:")
+    [void]$md.AppendLine($fence); [void]$md.AppendLine($r.Expected); [void]$md.AppendLine($fence)
+    [void]$md.AppendLine("Actual:")
+    [void]$md.AppendLine($fence); [void]$md.AppendLine($r.Actual); [void]$md.AppendLine($fence)
+}
+
+[void]$md.AppendLine("")
+[void]$md.AppendLine("## Actual output of every test")
+foreach ($r in ($results | Where-Object { $_.Category -ne "Example" })) {
+    [void]$md.AppendLine("")
+    [void]$md.AppendLine("**$($r.Name)** ($(if ($r.Passed) { 'PASS' } else { 'FAIL' }))")
+    [void]$md.AppendLine($fence); [void]$md.AppendLine($r.Actual); [void]$md.AppendLine($fence)
+    if (!$r.Passed) {
+        [void]$md.AppendLine("Expected:")
+        [void]$md.AppendLine($fence); [void]$md.AppendLine($r.Expected); [void]$md.AppendLine($fence)
+    }
+}
+
+$resultsPath = Join-Path $Repo "test_results.md"
+[System.IO.File]::WriteAllText($resultsPath, $md.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "Results written to $resultsPath"
+
+if ($failCount -gt 0) { exit 1 }
 exit 0
