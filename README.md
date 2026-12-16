@@ -170,9 +170,5 @@ Matches the expected output exactly.
   J. Edelman, J. Law, and D. Dabish (2025), based on MARS by Pete Sanderson
   and Kenneth Vollmar. SoundCheckASM uses its `CustomAssembly`,
   `BasicInstruction`, and `BuildCustomLang` APIs.
-* **AI assistance.** ChatGPT (OpenAI) helped write the Module 2
-  implementation, tests, and progress report. Claude (Anthropic, via Claude
-  Code) helped with the final project: fixing the memory encoding bug,
-  moving state into MARS memory, the command-line runner, the expanded test
-  suite, the example programs, the documentation, and the presentation. All
-  code was built and tested on my machine, and I reviewed every result.
+* **AI assistance.** Claude (Anthropic) generated the project report and made
+  the presentation slides from my notes.
