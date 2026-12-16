@@ -31,7 +31,6 @@ running two programs written in it).
 | `build.ps1`, `run.ps1`, `run_tests.ps1` | Build, run one program, run all tests |
 | [`dist/SoundCheckASM.jar`](dist) | Prebuilt language JAR |
 | [`docs/module2_progress_report.txt`](docs/module2_progress_report.txt) | Progress report from Module 2 |
-| [`presentation/`](presentation) | 5-slide presentation |
 
 ## Requirements
 
