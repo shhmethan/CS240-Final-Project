@@ -1,3 +1,5 @@
+package mars.mips.instructions.customlangs;
+
 import mars.MarsLaunch;
 import mars.mips.instructions.CustomAssembly;
 import mars.mips.instructions.LanguageLoader;
