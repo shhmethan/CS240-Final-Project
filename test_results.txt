@@ -1,0 +1,5 @@
+All 12 automated tests passed.
+0 tests failed.
+
+The tests covered arithmetic, logic, memory, branching, jumping,
+gain, mute, and invalid input.

@@ -1,0 +1,64 @@
+SoundCheckASM Module 2 Progress Report
+
+Project name: SoundCheckASM
+
+Completed work
+
+1. Created a custom assembly language for simulated sound checks.
+2. Implemented 12 custom instructions in MARS-LE:
+   patch, boost, trim, solo, recall, archive, cue, sync,
+   close, announce, gain, and mute.
+3. Added a custom 4 KiB word-aligned memory model.
+4. Added simulated channel gain and mute state.
+5. Added arithmetic overflow checks.
+6. Added invalid channel, gain, mute, memory range, and alignment checks.
+7. Built the language into a custom MARS-LE language JAR.
+8. Selected SoundCheckASM through the MARS-LE Language Switcher.
+9. Ran individual instruction tests successfully.
+10. Ran a larger proof-of-concept soundcheck program successfully.
+
+Proof-of-concept result
+
+The demonstration program configures seven channels with different gain
+values, stores the values in simulated memory, recalls them, calculates a
+total of 350, applies a bit mask producing 94, subtracts a group total to
+produce 260, and closes normally.
+
+Completed output:
+
+350
+94
+260
+Program closed normally.
+
+Testing
+
+The tests folder contains 12 repeatable tests. The tests cover immediate
+values, arithmetic, logic, memory, branching, jumping, gain, mute, and
+invalid input. The invalid tests cover an out-of-range gain, an invalid mute
+value, and an unaligned memory address.
+
+Blocked work
+
+No required features are currently blocked.
+
+Remaining work
+
+1. Run the complete test suite on the final computer before submission.
+2. Confirm the MARS executable filename in run_tests.ps1.
+3. Submit the Java source, ASM demonstration, tests, build instructions, and
+   this progress report.
+
+Design decisions
+
+SoundCheckASM simulates sound equipment instead of producing real audio.
+The gain and mute instructions update simulated channel state and print
+status messages. This keeps the project focused on the required assembler
+and simulator behavior.
+
+Sources and collaboration
+
+The project uses the MARS-LE custom language framework and its documented
+CustomAssembly and BasicInstruction APIs. The implementation was developed
+with programming assistance and tested by assembling and running programs in
+MARS-LE.
